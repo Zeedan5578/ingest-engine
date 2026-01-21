@@ -1,0 +1,462 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  password      String
+  fullName      String?
+  profileImage  String?
+  phone         String?
+  address       String?
+  city          String?
+  state         String?
+  postalCode    String?
+  country       String?
+  isActive      Boolean    @default(true)
+  userType      UserType   @default(REGULAR)
+  
+  watchlists    Watchlist[]
+  searches      SearchHistory[]
+  subscriptions Subscription[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum UserType {
+  REGULAR
+  PREMIUM
+  ADMIN
+  CORPORATE
+}
+
+model Company {
+  id                  String     @id @default(cuid())
+  cin                 String?    @unique
+  name                String
+  status              CompanyStatus @default(ACTIVE)
+  incorporationDate   DateTime?
+  category            String?
+  subCategory        String?
+  
+  // Contact Information
+  registeredAddress   String?
+  registeredCity      String?
+  registeredState     String?
+  registeredPostalCode String?
+  registeredCountry   String?
+  
+  // Business Information
+  businessActivity    String?
+  principalBusiness   String?
+  
+  // Financial & Compliance
+  authorizedCapital   BigInt?
+  paidUpCapital       BigInt?
+  
+  directors           Director[]
+  filings             Filing[]
+  financials          Financial[]
+  complianceStatus    ComplianceStatus?
+  watchlistEntries    WatchlistItem[]
+  searchHistory       SearchHistory[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+  DISSOLVED
+  STRUCK_OFF
+  SUSPENDED
+  UNDER_LIQUIDATION
+}
+
+model LLP {
+  id                  String     @id @default(cuid())
+  llpIdentificationNumber String? @unique
+  name                String
+  status              LLPStatus  @default(ACTIVE)
+  incorporationDate   DateTime?
+  
+  // Contact Information
+  registeredAddress   String?
+  registeredCity      String?
+  registeredState     String?
+  registeredPostalCode String?
+  registeredCountry   String?
+  
+  // Business Information
+  businessActivity    String?
+  
+  partners            Partner[]
+  filings             Filing[]
+  financials          Financial[]
+  complianceStatus    ComplianceStatus?
+  watchlistEntries    WatchlistItem[]
+  searchHistory       SearchHistory[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+enum LLPStatus {
+  ACTIVE
+  INACTIVE
+  DISSOLVED
+  SUSPENDED
+}
+
+model Director {
+  id                  String     @id @default(cuid())
+  din                 String?    @unique
+  name                String
+  fathersName         String?
+  dateOfBirth         DateTime?
+  appointmentDate     DateTime?
+  resignationDate     DateTime?
+  status              DirectorStatus @default(ACTIVE)
+  
+  companies           Company[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+enum DirectorStatus {
+  ACTIVE
+  RESIGNED
+  REMOVED
+  DISQUALIFIED
+}
+
+model Partner {
+  id                  String     @id @default(cuid())
+  name                String
+  dateOfEntry         DateTime?
+  dateOfExit          DateTime?
+  status              PartnerStatus @default(ACTIVE)
+  
+  llps                LLP[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+enum PartnerStatus {
+  ACTIVE
+  INACTIVE
+  RETIRED
+}
+
+model Filing {
+  id                  String     @id @default(cuid())
+  filingType          FilingType
+  entityType          EntityType  // COMPANY or LLP
+  entityId            String
+  
+  filingDate          DateTime
+  refNumber           String?
+  status              FilingStatus @default(FILED)
+  description         String?
+  documentUrl         String?
+  
+  company             Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId           String?
+  
+  llp                 LLP?        @relation(fields: [llpId], references: [id], onDelete: Cascade)
+  llpId               String?
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  
+  @@index([companyId])
+  @@index([llpId])
+}
+
+enum FilingType {
+  ANNUAL_RETURN
+  BALANCE_SHEET
+  PROFIT_LOSS
+  CHANGE_OF_DIRECTOR
+  CHARGE_FILING
+  CERTIFIED_TRUE_COPY
+  GST_FILING
+  ITR_FILING
+  FORM_FILING
+  BOARD_RESOLUTION
+}
+
+enum EntityType {
+  COMPANY
+  LLP
+}
+
+enum FilingStatus {
+  FILED
+  APPROVED
+  REJECTED
+  PENDING
+  WITHDRAWN
+}
+
+model Financial {
+  id                  String     @id @default(cuid())
+  entityType          EntityType
+  fiscalYear          Int
+  
+  revenue             BigInt?
+  grossProfit         BigInt?
+  netProfit           BigInt?
+  totalAssets         BigInt?
+  totalLiabilities    BigInt?
+  
+  company             Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId           String?
+  
+  llp                 LLP?        @relation(fields: [llpId], references: [id], onDelete: Cascade)
+  llpId               String?
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  
+  @@unique([companyId, fiscalYear])
+  @@unique([llpId, fiscalYear])
+  @@index([companyId])
+  @@index([llpId])
+}
+
+model ComplianceStatus {
+  id                  String     @id @default(cuid())
+  
+  company             Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId           String?     @unique
+  
+  llp                 LLP?        @relation(fields: [llpId], references: [id], onDelete: Cascade)
+  llpId               String?     @unique
+  
+  annualReturnFiled   Boolean     @default(false)
+  itrFiled            Boolean     @default(false)
+  gstCompliant        Boolean     @default(false)
+  chargesRegistered   Boolean     @default(false)
+  
+  lastAuditDate       DateTime?
+  lastFilingDate      DateTime?
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+model Watchlist {
+  id                  String     @id @default(cuid())
+  name                String
+  description         String?
+  
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String
+  
+  items               WatchlistItem[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  
+  @@index([userId])
+}
+
+model WatchlistItem {
+  id                  String     @id @default(cuid())
+  
+  watchlist           Watchlist   @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  watchlistId         String
+  
+  company             Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId           String?
+  
+  llp                 LLP?        @relation(fields: [llpId], references: [id], onDelete: Cascade)
+  llpId               String?
+  
+  notes               String?
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  
+  @@unique([watchlistId, companyId])
+  @@unique([watchlistId, llpId])
+  @@index([watchlistId])
+  @@index([companyId])
+  @@index([llpId])
+}
+
+model SearchHistory {
+  id                  String     @id @default(cuid())
+  
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String
+  
+  searchQuery         String
+  searchType          SearchType  // BY_NAME, BY_CIN, BY_DIN, BY_LLP_ID, BY_PINCODE
+  
+  company             Company?    @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId           String?
+  
+  llp                 LLP?        @relation(fields: [llpId], references: [id], onDelete: SetNull)
+  llpId               String?
+  
+  createdAt           DateTime   @default(now())
+  
+  @@index([userId])
+  @@index([companyId])
+  @@index([llpId])
+}
+
+enum SearchType {
+  BY_NAME
+  BY_CIN
+  BY_DIN
+  BY_LLP_ID
+  BY_PINCODE
+  BY_ADDRESS
+}
+
+model Subscription {
+  id                  String     @id @default(cuid())
+  
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String
+  
+  plan                SubscriptionPlan
+  status              SubscriptionStatus @default(ACTIVE)
+  
+  startDate           DateTime
+  endDate             DateTime
+  
+  features            SubscriptionFeature[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  
+  @@index([userId])
+}
+
+enum SubscriptionPlan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+  FREE_TRIAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  CANCELLED
+  EXPIRED
+}
+
+model SubscriptionFeature {
+  id                  String     @id @default(cuid())
+  
+  subscription        Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId      String
+  
+  featureName         String
+  isEnabled           Boolean     @default(true)
+  
+  createdAt           DateTime   @default(now())
+  
+  @@index([subscriptionId])
+}
+
+model APIIntegration {
+  id                  String     @id @default(cuid())
+  
+  integrationType     IntegrationType  // GST, DIN, NEFT, etc.
+  apiKey              String      @unique
+  baseUrl             String
+  isActive            Boolean     @default(true)
+  
+  lastSyncDate        DateTime?
+  rateLimitRemaining  Int         @default(1000)
+  
+  syncLogs            APISyncLog[]
+  
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+enum IntegrationType {
+  GST_API
+  DIN_API
+  NAME_PAN_API
+  GST_RETURN_API
+  NEFT_API
+  MCA_API
+}
+
+model APISyncLog {
+  id                  String     @id @default(cuid())
+  
+  integration         APIIntegration @relation(fields: [integrationId], references: [id])
+  integrationId       String
+  
+  status              SyncStatus
+  recordsProcessed    Int
+  errorMessage        String?
+  
+  syncDate            DateTime
+  
+  @@index([integrationId])
+}
+
+enum SyncStatus {
+  SUCCESS
+  FAILED
+  PARTIAL
+  PENDING
+}
+
+model AuditLog {
+  id                  String     @id @default(cuid())
+  
+  user                User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId              String?
+  
+  action              AuditAction
+  entityType          String
+  entityId            String
+  
+  oldValues           Json?
+  newValues           Json?
+  
+  ipAddress           String?
+  userAgent           String?
+  
+  createdAt           DateTime   @default(now())
+  
+  @@index([userId])
+  @@index([entityType, entityId])
+}
+
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  EXPORT
+  SHARE
+}

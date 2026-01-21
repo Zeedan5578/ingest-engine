@@ -1,0 +1,5 @@
+# Dependencies for the ingest engine
+psycopg==3.1.8
+python-dotenv==1.0.0
+pandas==1.5.3
+openpyxl==3.1.2
